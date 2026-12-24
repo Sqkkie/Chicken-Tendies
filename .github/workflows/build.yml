@@ -36,24 +36,29 @@ jobs:
           mkdir -p "$HOME/theos/toolchain/linux/iphone"
           mv "$TMP"/ios-arm64e-clang-toolchain/* "$HOME/theos/toolchain/linux/iphone/"
 
-      - name: Install iOS SDK
+      - name: Install iOS 14.5 SDK
         run: |
           curl -fLO https://github.com/theos/sdks/archive/master.zip
           TMP=$(mktemp -d)
           unzip -q master.zip -d "$TMP"
+          ls "$TMP/sdks-master"
           mkdir -p "$HOME/theos/sdks"
-          mv "$TMP"/sdks-master/*.sdk "$HOME/theos/sdks/"
+          cp -R "$TMP/sdks-master/iPhoneOS14.5.sdk" "$HOME/theos/sdks/"
+          ls "$HOME/theos/sdks"
 
       - name: Build (rootless, arm64 + arm64e)
         shell: bash
         run: |
           CONTROL=$(find . -maxdepth 3 -name control -not -path './.git/*' | head -n1)
           cd "$(dirname "$CONTROL")"
+          sed -i 's|^TARGET := .*|TARGET := iphone:clang:14.5:14.0|' Makefile chickentendies*/Makefile
+          grep -n "^TARGET" Makefile chickentendies*/Makefile
           make package FINALPACKAGE=1 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
+          test ${PIPESTATUS[0]} -eq 0
 
       - name: Show compiler errors
         if: failure()
-        run: grep -n -B3 -A8 -E "error:|fatal error" build.log | head -80
+        run: grep -n -i -B2 -A6 -E "error" build.log | grep -v "^--$" | head -60
 
       - uses: actions/upload-artifact@v4
         with:
