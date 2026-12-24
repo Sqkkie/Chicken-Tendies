@@ -9,28 +9,39 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install tools
-        run: brew install ldid dpkg make
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential fakeroot rsync curl perl git libxml2 libtinfo5 xz-utils zstd unzip
+          sudo curl -L https://github.com/ProcursusTeam/ldid/releases/latest/download/ldid_linux_x86_64 -o /usr/local/bin/ldid
+          sudo chmod +x /usr/local/bin/ldid
 
       - name: Install Theos
         run: |
           git clone --recursive https://github.com/theos/theos.git "$HOME/theos"
           echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
 
+      - name: Install iOS toolchain
+        run: |
+          mkdir -p "$HOME/theos/toolchain"
+          curl -sL https://github.com/L1ghtmann/llvm-project/releases/latest/download/iOSToolchain.tar.xz | tar -xJ -C "$HOME/theos/toolchain"
+          find "$HOME/theos/toolchain" -maxdepth 3 -name clang | head
+
       - name: Install iOS SDK
         run: |
-          curl -sL https://github.com/theos/sdks/archive/refs/heads/master.zip -o sdks.zip
-          unzip -q sdks.zip
-          LATEST=$(ls -d sdks-master/iPhoneOS*.sdk | sort -V | tail -n1)
+          git clone --depth=1 --filter=blob:none --sparse https://github.com/theos/sdks.git
+          cd sdks
+          LATEST=$(git ls-tree --name-only HEAD | grep -E '^iPhoneOS.*\.sdk$' | sort -V | tail -n1)
           echo "Using $LATEST"
+          git sparse-checkout set "$LATEST"
           cp -R "$LATEST" "$HOME/theos/sdks/"
 
       - name: Build (rootless, arm64 + arm64e)
-        run: gmake package FINALPACKAGE=1
+        run: make package FINALPACKAGE=1
 
       - uses: actions/upload-artifact@v4
         with:
