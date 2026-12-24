@@ -13,6 +13,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Unpack project zip
+        run: |
+          if [ -f ChickenTendies.zip ]; then unzip -oq ChickenTendies.zip; fi
+          find . -maxdepth 3 -name control -not -path './.git/*'
+
       - name: Install dependencies
         run: |
           sudo apt-get update
@@ -30,7 +35,6 @@ jobs:
           tar -xf linux-ios-arm64e-clang-toolchain.tar.lzma -C "$TMP"
           mkdir -p "$HOME/theos/toolchain/linux/iphone"
           mv "$TMP"/ios-arm64e-clang-toolchain/* "$HOME/theos/toolchain/linux/iphone/"
-          ls "$HOME/theos/toolchain/linux/iphone/bin" | head -20
 
       - name: Install iOS SDK
         run: |
@@ -39,14 +43,13 @@ jobs:
           unzip -q master.zip -d "$TMP"
           mkdir -p "$HOME/theos/sdks"
           mv "$TMP"/sdks-master/*.sdk "$HOME/theos/sdks/"
-          ls "$HOME/theos/sdks"
 
       - name: Build (rootless, arm64 + arm64e)
         run: |
-          DIR=$(dirname "$(find . -maxdepth 3 -name control -not -path './.git/*' | head -n1)")
-          echo "Project folder: $DIR"
-          ls "$DIR"
-          cd "$DIR"
+          CONTROL=$(find . -maxdepth 3 -name control -not -path './.git/*' | head -n1)
+          if [ -z "$CONTROL" ]; then echo "No project found: upload ChickenTendies.zip"; exit 1; fi
+          cd "$(dirname "$CONTROL")"
+          pwd; ls
           make package FINALPACKAGE=1
 
       - uses: actions/upload-artifact@v4
