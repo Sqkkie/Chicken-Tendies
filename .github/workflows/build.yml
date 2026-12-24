@@ -16,9 +16,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential fakeroot rsync curl perl git libxml2 libtinfo5 xz-utils zstd unzip
-          sudo curl -L https://github.com/ProcursusTeam/ldid/releases/latest/download/ldid_linux_x86_64 -o /usr/local/bin/ldid
-          sudo chmod +x /usr/local/bin/ldid
+          sudo apt-get install -y build-essential fakeroot libtinfo5 libz3-dev rsync curl perl unzip git xz-utils
 
       - name: Install Theos
         run: |
@@ -27,18 +25,21 @@ jobs:
 
       - name: Install iOS toolchain
         run: |
-          mkdir -p "$HOME/theos/toolchain"
-          curl -sL https://github.com/L1ghtmann/llvm-project/releases/latest/download/iOSToolchain.tar.xz | tar -xJ -C "$HOME/theos/toolchain"
-          find "$HOME/theos/toolchain" -maxdepth 3 -name clang | head
+          curl -fLO https://github.com/sbingner/llvm-project/releases/latest/download/linux-ios-arm64e-clang-toolchain.tar.lzma
+          TMP=$(mktemp -d)
+          tar -xf linux-ios-arm64e-clang-toolchain.tar.lzma -C "$TMP"
+          mkdir -p "$HOME/theos/toolchain/linux/iphone"
+          mv "$TMP"/ios-arm64e-clang-toolchain/* "$HOME/theos/toolchain/linux/iphone/"
+          ls "$HOME/theos/toolchain/linux/iphone/bin" | head -20
 
       - name: Install iOS SDK
         run: |
-          git clone --depth=1 --filter=blob:none --sparse https://github.com/theos/sdks.git
-          cd sdks
-          LATEST=$(git ls-tree --name-only HEAD | grep -E '^iPhoneOS.*\.sdk$' | sort -V | tail -n1)
-          echo "Using $LATEST"
-          git sparse-checkout set "$LATEST"
-          cp -R "$LATEST" "$HOME/theos/sdks/"
+          curl -fLO https://github.com/theos/sdks/archive/master.zip
+          TMP=$(mktemp -d)
+          unzip -q master.zip -d "$TMP"
+          mkdir -p "$HOME/theos/sdks"
+          mv "$TMP"/sdks-master/*.sdk "$HOME/theos/sdks/"
+          ls "$HOME/theos/sdks"
 
       - name: Build (rootless, arm64 + arm64e)
         run: make package FINALPACKAGE=1
